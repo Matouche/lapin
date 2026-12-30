@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Lapin</title>
+<meta name="description" content="Un carnet de santé pour chat, gardé sur ton téléphone.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#17352d">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17352d">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lapin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="etat" role="status">Ouverture du carnet…</div>
+<main>
+<section class="view" id="v-accueil">
+ <div class="hero"><div class="wrap"><div class="txt"><h1>Lapin</h1><p id="resume"></p></div><div class="pic"><div class="im" id="pic">
+ <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Portrait dessiné d'un chat gris et roux">
+  <path fill="#2a5548" d="M-200-100h800v400h-800z"/><circle cx="292" cy="120" r="92" fill="#d9a944"/>
+  <g transform="translate(48 0)"><path fill="#7b746d" d="M48 300C46 246 50 212 62 190L54 96c-1-9 7-12 14-7l52 42c20-6 42-6 62 0l52-42c7-5 15-2 14 7l-8 94c14 24 18 58 16 110z"/>
+  <path fill="#625b55" d="M200 128l34-39c7-5 15-2 14 7l-8 94c14 24 18 58 16 110h-46c10-60 8-120-10-172z"/>
+  <path fill="#c58a5a" d="M151 127c-10 0-20 1-31 4 4 26 12 48 27 66 6-22 8-46 4-70zM62 232c14-4 30 6 34 22-10 12-30 14-46 10 2-14 6-26 12-32z"/>
+  <path fill="#c9a08c" d="M68 112l30 26c-12 7-20 16-26 28zM234 112l-30 26c12 7 20 16 26 28z"/>
+  <path fill="#d8b24a" d="M80 196c8-20 40-22 52 2-10 18-44 20-52-2zM222 196c-8-20-40-22-52 2 10 18 44 20 52-2z"/>
+  <ellipse cx="109" cy="197" rx="6.500" ry="14" fill="#141a17"/><ellipse cx="193" cy="197" rx="6.500" ry="14" fill="#141a17"/><circle cx="104" cy="190" r="3.500" fill="#fff"/><circle cx="188" cy="190" r="3.500" fill="#fff"/>
+  <path fill="#a8685a" d="M140 224c6-4 16-4 22 0 2 6-6 13-11 13s-13-7-11-13z"/>
+  <path fill="none" stroke="#f0ece6" stroke-width="2" stroke-linecap="round" d="M112 232l-66-10M112 241l-68 6M190 232l66-10M190 241l68 6"/><path fill="none" stroke="#2f2a27" stroke-width="2.500" stroke-linecap="round" d="M151 237v8c-3 10-18 11-23 3M151 245c3 10 18 11 23 3"/></g>
+ </svg></div><a href="#photos">Album photo</a></div></div></div>
+ <div class="wrap">
+  <form id="f-jour" class="weigh" novalidate><label class="kg" for="jour-kg"><b id="jour-lab">Poids du jour</b><input id="jour-kg" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="4,20"><span>kg</span></label><button id="jour-ok">Enregistrer</button><p class="err" id="jour-err" role="alert" style="grid-column:1/-1" hidden></p></form>
+  <div id="alertes" style="display:grid;gap:10px"></div>
+  <div id="h-soin"></div>
+  <div class="pair"><div><div class="row" style="margin-bottom:12px"><h3>Prochain rendez-vous</h3></div><div id="h-rdv"></div></div>
+  <div><div class="row" style="margin-bottom:12px"><h3>Dernière observation</h3></div><div id="h-obs"></div></div></div>
+  <div id="install" class="empty" hidden><h3>Installer Lapin</h3><p id="install-t" style="margin-top:6px"></p><div class="acts" id="install-a"><button class="sm" id="install-b">Installer</button></div></div>
+  <div><h3>Sauvegarde</h3><p class="meta" id="sauve-t" style="margin-top:6px"></p><div class="acts"><button class="sm" id="exp">Sauvegarder</button><label class="file sm" style="background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)"><input type="file" id="imp" accept=".json,application/json">Reprendre une sauvegarde</label></div></div>
+ </div></section>
+
+<section class="view" id="v-poids" hidden><div class="top"><div class="wrap"><h2>Poids</h2><button data-act="new-poids">Ajouter une pesée</button></div></div>
+ <div class="wrap"><div class="chips" id="per" role="group" aria-label="Période"></div><div class="stats" id="stats"></div>
+ <div class="chart" id="chart" tabindex="0" role="img" aria-label="Courbe de poids" hidden><svg></svg><div class="tip" hidden></div></div>
+ <div id="l-poids"></div></div></section>
+
+<section class="view" id="v-carnet" hidden><div class="top"><div class="wrap"><h2>Observations</h2><button data-act="new-obs">Noter</button></div></div>
+ <div class="wrap"><div style="display:grid;gap:12px"><input id="q" type="search" placeholder="Chercher dans les notes" aria-label="Chercher dans les notes" enterkeyhint="search"><div class="chips" id="cats" role="group" aria-label="Sujet"></div></div><div id="l-obs"></div></div></section>
+
+<section class="view" id="v-veto" hidden><div class="top"><div class="wrap"><h2>Vétérinaire</h2><button data-act="new-rdv">Programmer</button></div></div>
+ <div class="wrap"><div id="l-rdv"></div><div id="l-fait"></div></div></section>
+
+<section class="view" id="v-soins" hidden><div class="top"><div class="wrap"><h2>Médicaments</h2><button data-act="new-soin">Ajouter</button></div></div>
+ <div class="wrap"><div id="l-soins"></div></div></section>
+
+<section class="view" id="v-photos" hidden><div class="top"><div class="wrap"><h2>Photos</h2><label class="file" id="up"><input type="file" id="file" accept="image/*" multiple>Ajouter des photos</label></div></div>
+ <div class="wrap"><div id="l-photos"></div></div></section>
+</main>
+<nav aria-label="Sections"><div>
+<a href="#accueil"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9H4z"/></svg>Accueil</a>
+<a href="#poids"><svg viewBox="0 0 24 24"><path d="M5 5h14l2 15H3zM8 10a4 4 0 018 0zM12 10l1.500-2"/></svg>Poids</a>
+<a href="#soins"><svg viewBox="0 0 24 24"><path d="M5 12l7-7a5 5 0 017 7l-7 7a5 5 0 01-7-7zM8.500 8.500l7 7"/></svg>Soins</a>
+<a href="#veto"><svg viewBox="0 0 24 24"><path d="M4 5h16v16H4zM8 2v5M16 2v5M12 10v7M8.500 13.500h7"/></svg>Véto</a>
+<a href="#carnet"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6M9 12h6"/></svg>Carnet</a></div></nav>
+
+<dialog id="d-poids" aria-labelledby="t-poids"><form id="f-poids" novalidate><h3 id="t-poids">Pesée</h3><div class="two"><label for="p-kg">Poids en kg<input id="p-kg" inputmode="decimal" autocomplete="off" placeholder="4,20"></label><label for="p-date">Date<input id="p-date" type="date"></label></div><p class="meta" id="p-info" hidden></p><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-obs" aria-labelledby="t-obs"><form id="f-obs" novalidate><h3 id="t-obs">Observation</h3><label for="o-texte">Ce que tu as remarqué<textarea id="o-texte" placeholder="Appétit, humeur, comportement…"></textarea></label><label for="o-cat">Sujet<select id="o-cat"></select></label><div class="two"><label for="o-date">Date<input id="o-date" type="date"></label><label for="o-heure">Heure<input id="o-heure" type="time"></label></div><p class="meta" id="o-info">Laisse la date vide pour maintenant.</p><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-rdv" aria-labelledby="t-rdv"><form id="f-rdv" novalidate><h3 id="t-rdv">Vétérinaire</h3><fieldset class="seg" aria-label="Type"><label><input type="radio" name="r-type" id="r-prendre" value="prendre"><span>Rendez-vous à prendre</span></label><label><input type="radio" name="r-type" id="r-fixe" value="fixe"><span>Rendez-vous fixé</span></label></fieldset><label for="r-titre">Motif<input id="r-titre" list="motifs" autocomplete="off" placeholder="Vaccin, contrôle…"></label><datalist id="motifs"><option>Vaccin</option><option>Contrôle annuel</option><option>Vermifuge</option><option>Antiparasitaire</option><option>Détartrage</option><option>Prise de sang</option></datalist><div class="two"><label for="r-date"><span id="r-datelab">Date</span><input id="r-date" type="date"></label><label for="r-heure">Heure<input id="r-heure" type="time"></label></div><label for="r-lieu">Clinique ou téléphone<input id="r-lieu" autocomplete="off"></label><div class="two"><label for="r-avance">Me prévenir<select id="r-avance"><option value="0">Le jour même</option><option value="1">1 jour avant</option><option value="3">3 jours avant</option><option value="7">1 semaine avant</option><option value="14">2 semaines avant</option><option value="28">4 semaines avant</option></select></label><label for="r-repete">Répéter<select id="r-repete"><option value="0">Jamais</option><option value="1">Tous les mois</option><option value="3">Tous les 3 mois</option><option value="6">Tous les 6 mois</option><option value="12">Tous les ans</option></select></label></div><label for="r-notes">Notes<textarea id="r-notes" style="min-height:76px" placeholder="Questions à poser, papiers à apporter…"></textarea></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-visite" aria-labelledby="t-visite"><form id="f-visite" novalidate><h3 id="t-visite">Visite chez le véto</h3><label for="v-titre">Motif<input id="v-titre" list="motifs" autocomplete="off" placeholder="Vaccin, contrôle…"></label><div class="two"><label for="v-date">Date<input id="v-date" type="date"></label><label for="v-lieu">Clinique<input id="v-lieu" autocomplete="off"></label></div><label for="v-cr">Compte rendu<textarea id="v-cr" placeholder="Ce qu'a dit le véto, résultats, ordonnance, prochaine étape…"></textarea></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-soin" aria-labelledby="t-soin"><form id="f-soin" novalidate><h3 id="t-soin">Médicament</h3><label for="s-nom">Nom<input id="s-nom" autocomplete="off"></label><div class="two"><label for="s-jour">Cachets par jour<input id="s-jour" inputmode="decimal" autocomplete="off" placeholder="1"></label><label for="s-plaq">Cachets par plaquette<input id="s-plaq" inputmode="decimal" autocomplete="off" placeholder="20"></label></div><label for="s-reste">Cachets restants, dose d'aujourd'hui comprise<input id="s-reste" inputmode="decimal" autocomplete="off" placeholder="12"></label><label for="s-avance">Me prévenir avant la fin<select id="s-avance"><option value="3">3 jours avant</option><option value="7">1 semaine avant</option><option value="14">2 semaines avant</option></select></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-achat" aria-labelledby="t-achat"><form id="f-achat" novalidate><h3 id="t-achat">Nouvel achat</h3><div class="two"><label for="a-date">Acheté le<input id="a-date" type="date"></label><label for="a-n">Plaquettes<input id="a-n" inputmode="numeric" autocomplete="off"></label></div><p class="meta" id="a-info"></p><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+
+<dialog id="d-photo" aria-label="Photo"><div class="in"><img id="ph-img" alt=""><p class="meta" id="ph-meta"></p><p id="ph-conf" class="err" hidden>Supprimer cette photo pour de bon ?</p><div class="end"><button type="button" class="txt del" data-act="ph-del">Supprimer</button><button type="button" class="ghost" data-act="close">Fermer</button><button type="button" data-act="ph-hero" id="ph-hero">Mettre à l'accueil</button></div></div></dialog>
+<div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
+
+<script src="store.js"></script><script src="app.js"></script></body></html>
