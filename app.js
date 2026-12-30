@@ -74,7 +74,7 @@ const slice=()=>per?S.poids.filter(p=>p.id>=shift(today(),-per)):S.poids;
 function poids(){
  $('per').innerHTML=PER.map(([n,l])=>`<button data-act="per" data-n="${n}" aria-pressed="${n===per}">${l}</button>`).join('');
  const a=slice(),w=last();
- if(!w){$('stats').innerHTML='';$('chart').hidden=true;$('l-poids').innerHTML='<div class="empty"><h3>Pas encore de pesée</h3><p style="margin-top:6px">Le plus simple : pèse-toi avec Lapin dans les bras, puis sans, et note la différence.</p></div>';return}
+ if(!w){$('stats').innerHTML='';$('chart').hidden=true;$('l-poids').innerHTML='<div class="empty"><h3>Pas encore de pesée</h3><p style="margin-top:6px">Note son poids du jour : la courbe apparaîtra dès la deuxième pesée.</p></div>';return}
  const dl=a.length>1?a[a.length-1].kg-a[0].kg:null;
  $('stats').innerHTML=`<div><p class="meta">Dernière pesée, ${dist(w.id)}</p><p class="num">${kg(w.kg)} kg</p></div>`+(dl===null?'':`<div><p class="meta">Depuis le ${esc(fd(a[0].id,{day:'numeric',month:'long'}))}</p><p class="num sec">${Math.abs(dl)<.005?'Stable':(dl>0?'+':'−')+kg(Math.abs(dl))+' kg'}</p></div>`);
  $('chart').hidden=a.length<2;if(a.length>1)draw();
