@@ -8,8 +8,8 @@ const fd=(s,o)=>D(s).toLocaleDateString('fr-FR',o||{weekday:'short',day:'numeric
 const kg=n=>Number(n).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}),hh=h=>h?h.replace(':',' h '):'';
 const dist=s=>{const n=days(today(),s);return n===0?"aujourd'hui":n===1?'demain':n===-1?'hier':n>1?`dans ${n} jours`:`il y a ${-n} jours`};
 const CATS=['Appétit','Humeur','Litière','Vomissement','Pelage','Traitement','Autre'],PER=[[30,'30 jours'],[90,'3 mois'],[365,'1 an'],[0,'Tout']];
-const S={poids:[],observations:[],rendezvous:[],photos:[],traitements:[],hero:null},ok={};
-let db,assets,downloads,mcp,view='accueil',per=90,cat='',edit=null,jourTouched=false,toastT,undo,z;
+const S={poids:[],observations:[],rendezvous:[],photos:[],traitements:[],donnees:[],hero:null},ok={};
+let db,assets,downloads,mcp,view='accueil',per=90,cat='',edit=null,jSel='',sem=0,jourTouched=false,toastT,undo,z;
 
 const toast=(t,u)=>{clearTimeout(toastT);undo=u;$('toast').hidden=false;$('toast').firstChild.textContent=t;$('toast').lastChild.hidden=!u;toastT=setTimeout(()=>$('toast').hidden=true,u?8000:4500)};
 $('toast').lastChild.onclick=()=>{$('toast').hidden=true;undo?.()};
@@ -28,7 +28,9 @@ const due=r=>days(today(),r.date)<=(+r.avance||0);
 const last=()=>S.poids[S.poids.length-1];
 function accueil(){
  const w=last(),t=S.poids.find(p=>p.id===today()),r=pend();
- $('resume').textContent=!w?'Son carnet est prêt. Commence par la pesée du jour.':t?`${kg(t.kg)} kg aujourd'hui. Pesée faite.`:`${kg(w.kg)} kg à la dernière pesée, ${dist(w.id)}.`;
+ const A=aDonner(today()),F=A.filter(x=>x.h).length,wt=!w?(A.length?'':'Son carnet est prêt. Commence par la pesée du jour.'):t?`${kg(t.kg)} kg aujourd'hui. Pesée faite.`:`${kg(w.kg)} kg à la dernière pesée, ${dist(w.id)}.`;
+ $('resume').textContent=(A.length?(F===A.length?'Tous ses traitements du jour sont donnés. ':`Encore ${A.length-F} prise${A.length-F>1?'s':''} à donner aujourd'hui. `):'')+wt;
+ $('h-doses').innerHTML=A.length?'<h3 style="margin-bottom:12px">Traitements du jour</h3>'+doses(today()):'';
  $('jour-lab').textContent=t?'Poids du jour, déjà noté':'Poids du jour';$('jour-ok').textContent=t?'Corriger':'Enregistrer';
  if(!jourTouched&&document.activeElement!==$('jour-kg'))$('jour-kg').value=t?kg(t.kg):'';
  $('jour-kg').placeholder=w?kg(w.kg):'4,20';
@@ -36,23 +38,37 @@ function accueil(){
  const n=r.find(x=>x.type==='fixe'&&x.date>=today())||r.find(x=>x.date>=today());
  $('h-rdv').innerHTML=n?`<p class="num" style="font-size:22px">${esc(n.titre)}</p><p class="meta" style="margin-top:4px">${n.type==='fixe'?'':'À prendre, '}${esc(fd(n.date))}${n.heure?' à '+esc(hh(n.heure)):''}, ${dist(n.date)}</p>`:`<p class="meta">Rien de programmé.</p><div class="acts"><button class="ghost sm" data-act="new-rdv">Programmer</button></div>`;
  const o=obs()[0];$('h-obs').innerHTML=(o?`<p class="note">${esc(o.texte.length>160?o.texte.slice(0,160)+'…':o.texte)}</p><p class="meta">${esc(o.cat)}, ${dist(o.date)}</p>`:'<p class="meta">Aucune note pour le moment.</p>')+'<div class="acts"><button class="ghost sm" data-act="new-obs">Noter une observation</button></div>';
- $('h-soin').innerHTML=S.traitements.map(t=>{const c=calc(t);return `<div class="alert"${c.due?' style="outline:2.500px solid var(--hot)"':''}><h3>${esc(t.nom)}</h3><p>${c.due?(c.n?'Pense à en racheter. ':'Il faut en racheter. '):''}${phr(c)}</p>${c.due?`<button class="sm" data-act="achat" data-id="${esc(t.id)}">J'en ai racheté</button>`:''}</div>`}).join('');
+ $('h-soin').innerHTML=S.traitements.filter(t=>calc(t)?.due).map(t=>`<div class="alert" style="outline:2.500px solid var(--hot)"><h3>${esc(t.nom)}</h3><p>${calc(t).n?'Pense à en racheter.':'Il faut en racheter.'} ${phr(t)}</p><button class="sm" data-act="achat" data-id="${esc(t.id)}">J'en ai racheté</button></div>`).join('');
  const h=S.photos.find(p=>p.id===S.hero);const cur=$('pic').querySelector('img');
  if(h){if(cur?.dataset.a!==h.asset){cur?.remove();const i=new Image;i.dataset.a=h.asset;i.alt='Lapin';i.onerror=()=>{i.remove();$('pic').querySelector('svg').style.display=''};i.src=LAPIN.url(h.asset);$('pic').querySelector('svg').style.display='none';$('pic').append(i)}}else if(cur){cur.remove();$('pic').querySelector('svg').style.display=''}
 }
-/* stock : « reste » est compté au matin de « depuis », dose de ce jour comprise */
-const nb=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2}),num=t=>/^\s*\d+([.,]\d+)?\s*$/.test(t)?parseFloat(t.replace(',','.')):NaN,cach=n=>nb(n)+(n>=2?' cachets':' cachet');
-const stock=(t,d)=>Math.max(0,Math.round((t.reste-t.jour*Math.max(0,days(t.depuis,d)))*1000)/1000);
-const calc=t=>{const q=stock(t,today()),n=Math.floor(q/t.jour+1e-6),fin=shift(today(),n-1),al=shift(fin,-t.avance);return{q,n,fin,al,due:!n||al<=today()}};
-const phr=c=>c.n?`${cach(c.q)}, de quoi tenir ${c.n} jour${c.n>1?'s':''}, jusqu'au ${esc(fd(c.fin))}.`:c.q?`Il reste ${cach(c.q)}, pas assez pour aujourd'hui.`:'Il ne reste plus de cachet.';
+/* prises : un document par jour, { idTraitement: { matin: 'HH:MM' } } */
+const nb=n=>Number(n).toLocaleString('fr-FR',{maximumFractionDigits:2}),num=t=>/^\s*\d+([.,]\d+)?\s*$/.test(t)?parseFloat(t.replace(',','.')):NaN,rd=n=>Math.round(n*1000)/1000;
+const qt=(t,n)=>t.unite==='ml'?nb(n)+' ml':(n===.5?'½':nb(n))+(n>=2?' cachets':' cachet');
+const PN={jour:'',matin:'matin',midi:'midi',soir:'soir'},prises=t=>t.prises?.length?t.prises:['jour'],debut=t=>t.debut||t.depuis||'0000';
+const jourDoc=d=>S.donnees.find(x=>x.id===d)||{};
+const aDonner=d=>S.traitements.filter(t=>debut(t)<=d).flatMap(t=>prises(t).map(p=>({t,p,h:jourDoc(d)[t.id]?.[p]||''})));
+const doses=d=>'<div class="doses">'+aDonner(d).map(({t,p,h})=>`<button class="dose" role="checkbox" aria-checked="${!!h}" data-act="dose" data-id="${esc(t.id)}" data-p="${p}" data-d="${d}"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg></i><span><b>${esc(t.nom)}${PN[p]?', '+PN[p]:''}</b><small>${qt(t,rd(t.jour/prises(t).length))}, ${h?(/^\d\d:/.test(h)?'donné à '+esc(hh(h)):'donné'):d===today()?'pas encore donné':'non coché'}</small></span></button>`).join('')+'</div>';
+let file=Promise.resolve();
+const cocher=(d,id,p,on,h)=>file=file.then(()=>{const{id:_,...x}=jourDoc(d),m={...(x[id]||{})};if(on)m[p]=h||(d===today()?now():'oui');else delete m[p];return save('donnees',d,{...x,[id]:m})});
+/* stock : « reste » vaut au matin de « depuis » ; chaque case cochée depuis en retire une dose */
+const suivi=t=>t.plaquette>0&&t.reste>=0&&!!t.depuis;
+const pris=(t,d)=>prises(t).filter(p=>jourDoc(d)[t.id]?.[p]).length*t.jour/prises(t).length;
+const use_=t=>S.donnees.filter(x=>x.id>=t.depuis).reduce((a,x)=>a+pris(t,x.id),0);
+const calc=t=>{if(!suivi(t))return null;const q=Math.max(0,rd(t.reste-use_(t))),r=Math.max(0,t.jour-pris(t,today())),ok=q+1e-6>=r,n=ok?Math.floor((q-r)/t.jour+1e-6)+(r>1e-6?1:0):0,fin=shift(today(),n-(r>1e-6?1:0)),al=shift(fin,-t.avance);return{q,n,r,fin,al,due:!n||al<=today()}};
+const phr=t=>{const c=calc(t);return c.n?`Il reste ${qt(t,c.q)}, jusqu'au ${esc(fd(c.fin))}.`:c.q?`Il reste ${qt(t,c.q)}, pas assez pour une journée.`:'Il ne reste plus rien.'};
 const rachat=t=>({id:t.id,col:'traitements',type:'rachat',titre:t.nom,date:calc(t).al,heure:'',avance:0,agenda:t.agenda,notes:'Dernière dose prévue : '+fd(calc(t).fin)});
 function soins(){
- $('l-soins').innerHTML=!S.traitements.length?'<div class="empty"><h3>Aucun médicament</h3><p style="margin-top:6px">Indique la dose et ce qu\'il te reste : la date de fin se calcule toute seule.</p></div>':'<ul class="list">'+S.traitements.map(t=>{const c=calc(t),i=esc(t.id),r=rachat(t),tot=Math.max(t.plaquette||0,Math.ceil(c.q)),ok=t.agenda===sig(r);
- return `<li><div class="row"><h3 style="font-size:26px">${esc(t.nom)}</h3><button class="ghost sm" data-act="ed-soin" data-id="${i}">Corriger</button></div><p class="meta">${cach(t.jour)} par jour</p>${tot<=40?`<div class="pills" aria-hidden="true">${Array.from({length:tot},(_,k)=>`<i style="--p:${Math.max(0,Math.min(1,c.q-k))*100}%"></i>`).join('')}</div>`:''}
- <div class="stats"><div><p class="meta">Dose d'aujourd'hui comprise</p><p class="num">${cach(c.q)}</p></div>${c.n?`<div><p class="meta">Dernière dose, ${dist(c.fin)}</p><p class="num sec">${esc(fd(c.fin,{weekday:'short',day:'numeric',month:'long'}))}</p></div>`:''}</div>
- <p style="margin-top:12px;${c.due?'color:var(--hot);font-weight:600':''}">${!c.n?'Il faut en racheter.':c.due?"C'est le moment d'en racheter.":`À racheter à partir du ${esc(fd(c.al))}.`}</p>${t.agenda&&!c.due?`<p class="meta">${ok?'Alerte ajoutée à ton agenda.':"Le stock a changé : supprime l'ancienne alerte dans ton agenda, puis ajoute la nouvelle."}</p>`:''}
+ const td=today(),lun=shift(td,-6-7*sem);if(!jSel||jSel>td||jSel<lun||jSel>shift(lun,6))jSel=shift(lun,6);
+ $('l-jour').innerHTML=!S.traitements.length?'':`<div class="row" style="margin-bottom:10px"><button class="ghost sm" data-act="sem" data-n="1">Avant</button><h3>${jSel===td?"Aujourd'hui":esc(fd(jSel))}</h3><button class="ghost sm" data-act="sem" data-n="-1" ${sem?'':'disabled'}>Après</button></div><div class="week" role="group" aria-label="Jour affiché" style="margin-bottom:14px">${Array.from({length:7},(_,i)=>{const d=shift(lun,i),a=aDonner(d),f=a.filter(x=>x.h).length,c=!a.length?'':f===a.length?'plein':d<td?'trou':'';return `<button data-act="jsel" data-d="${d}" aria-pressed="${d===jSel}" class="${c}" aria-label="${esc(fd(d))}, ${a.length?f+' sur '+a.length:'rien de prévu'}"><span>${esc(fd(d,{weekday:'short'}).replace('.',''))}</span><b>${+d.slice(8)}</b><span>${!a.length?'':f===a.length?'✓':f+'/'+a.length}</span></button>`}).join('')}</div>${aDonner(jSel).length?doses(jSel):'<p class="meta">Rien de prévu ce jour-là.</p>'}`;
+ $('l-soins').innerHTML=!S.traitements.length?'<div class="empty"><h3>Aucun médicament</h3><p style="margin-top:6px">Ajoute un traitement : tu cocheras chaque prise, et tu verras d\'un coup d\'œil ce qui est déjà donné.</p></div>':'<ul class="list">'+S.traitements.map(t=>{const c=calc(t),i=esc(t.id),np=prises(t).length,tete=`<li><div class="row"><h3 style="font-size:26px">${esc(t.nom)}</h3><button class="ghost sm" data-act="ed-soin" data-id="${i}">Modifier</button></div><p class="meta">${qt(t,t.jour)} par jour${np>1?`, en ${np} fois`:''}</p>`;
+ if(!c)return tete+'<p class="meta" style="margin-top:8px">Stock non suivi. Touche « Modifier » pour indiquer ce qu\'il reste.</p></li>';
+ const r=rachat(t),tot=Math.max(t.plaquette||0,Math.ceil(c.q)),ok=t.agenda===sig(r);
+ return tete+`${t.unite!=='ml'&&tot<=40?`<div class="pills" aria-hidden="true">${Array.from({length:tot},(_,k)=>`<i style="--p:${Math.max(0,Math.min(1,c.q-k))*100}%"></i>`).join('')}</div>`:''}
+ <div class="stats" style="margin-top:12px"><div><p class="meta">Il reste</p><p class="num">${t.unite==='ml'?qt(t,c.q):nb(c.q)+(c.q>=2?' cachets':' cachet')}</p></div>${c.n?`<div><p class="meta">Dernière dose, ${dist(c.fin)}</p><p class="num sec">${esc(fd(c.fin,{weekday:'short',day:'numeric',month:'long'}))}</p></div>`:''}</div>
+ <p style="margin-top:12px;${c.due?'color:var(--hot);font-weight:600':''}">${!c.n?'Il faut en racheter.':c.due?"C'est le moment d'en racheter.":`À racheter à partir du ${esc(fd(c.al))}.`}</p>${t.agenda&&!c.due?`<p class="meta">${ok?'Alerte ajoutée à ton agenda.':"La date a changé : supprime l'ancienne alerte dans ton agenda, puis ajoute la nouvelle."}</p>`:''}
  <div class="acts"><button class="sm" data-act="achat" data-id="${i}">J'en ai racheté</button>${!ok&&!c.due?(mcp?`<button class="ghost sm" data-act="gcal" data-c="1" data-id="${i}">Google Agenda</button>`:'')+(downloads?`<button class="ghost sm" data-act="ics" data-c="1" data-id="${i}">Agenda du téléphone</button>`:''):''}</div>
- <h3 style="margin:26px 0 4px;font-size:18px">Achats</h3>${(t.achats||[]).length?[...t.achats].sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<p class="row" style="padding:7px 0"><span>${esc(fd(a.date))}</span><span class="meta">${cach(a.cachets)}</span></p>`).join(''):'<p class="meta">Tes prochains achats apparaîtront ici.</p>'}</li>`}).join('')+'</ul><p class="meta" style="margin-top:16px">Le calcul suppose une dose donnée chaque jour. En cas d\'oubli, touche « Corriger » et indique ce qu\'il reste.</p>';
+ <h3 style="margin:26px 0 4px;font-size:18px">Achats</h3>${(t.achats||[]).length?[...t.achats].sort((a,b)=>b.date.localeCompare(a.date)).map(a=>`<p class="row" style="padding:7px 0"><span>${esc(fd(a.date))}</span><span class="meta">${qt(t,a.cachets)}</span></p>`).join(''):'<p class="meta">Tes prochains achats apparaîtront ici.</p>'}</li>`}).join('')+'</ul><p class="meta" style="margin-top:16px">Le stock baisse à chaque case cochée. Si tu as oublié de cocher un jour, choisis-le plus haut et coche-le.</p>';
 }
 const slice=()=>per?S.poids.filter(p=>p.id>=shift(today(),-per)):S.poids;
 function poids(){
@@ -106,15 +122,15 @@ document.querySelector('nav').addEventListener('click',e=>{const a=e.target.clos
 
 /* formulaires */
 $('o-cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
-const FL={poids:['p-kg','p-date'],obs:['o-texte','o-cat','o-date','o-heure'],rdv:['r-titre','r-date','r-heure','r-lieu','r-avance','r-repete','r-notes'],soin:['s-nom','s-jour','s-plaq','s-reste','s-avance'],achat:['a-date','a-n'],visite:['v-titre','v-date','v-lieu','v-cr']},COL={poids:'poids',obs:'observations',rdv:'rendezvous',soin:'traitements',achat:'traitements',visite:'rendezvous'};
+const FL={poids:['p-kg','p-date'],obs:['o-texte','o-cat','o-date','o-heure'],rdv:['r-titre','r-date','r-heure','r-lieu','r-avance','r-repete','r-notes'],soin:['s-nom','s-unite','s-prises','s-jour','s-plaq','s-reste','s-avance'],achat:['a-date','a-n'],visite:['v-titre','v-date','v-lieu','v-cr']},COL={poids:'poids',obs:'observations',rdv:'rendezvous',soin:'traitements',achat:'traitements',visite:'rendezvous'};
 const lab=()=>{$('r-datelab').textContent=$('r-fixe').checked?'Date':"À prendre d'ici le"};
 $('r-fixe').onchange=$('r-prendre').onchange=lab;
 const info=()=>{const o=S.poids.find(p=>p.id===$('p-date').value);const on=o&&edit?.id!==o.id;$('p-info').hidden=!on;if(on)$('p-info').textContent=`Remplacera les ${kg(o.kg)} kg déjà notés ce jour-là.`};$('p-date').oninput=info;
 function open_(k,o,v){
  edit={k,id:o?.id||null};const f=$('f-'+k);err(f);{const x=f.querySelector('.del');if(x)x.hidden=!o}
- const d=v||(k==='poids'?[o?kg(o.kg):'',o?.id||today()]:k==='obs'?[o?.texte||'',o?.cat||cat||'Appétit',o?.date||'',o?.heure||'']:k==='soin'?[o?.nom||'',o?nb(o.jour):'',o?nb(o.plaquette):'',o?nb(stock(o,today())):'',String(o?.avance??7)]:k==='achat'?[today(),'1']:k==='visite'?[o?.titre||'',o?.date||'',o?.lieu||'',o?.cr||'']:[o?.titre||'',o?.date||'',o?.heure||'',o?.lieu||'',String(o?.avance??7),String(o?.repete??0),o?.notes||'']);
+ const d=v||(k==='poids'?[o?kg(o.kg):'',o?.id||today()]:k==='obs'?[o?.texte||'',o?.cat||cat||'Appétit',o?.date||'',o?.heure||'']:k==='soin'?[o?.nom||'',o?.unite||'cachet',o?prises(o).join():'jour',o?sn(o.jour):'',o&&suivi(o)?sn(o.plaquette):'',o&&suivi(o)?sn(calc(o).q):'',String(o?.avance??7)]:k==='achat'?[today(),'1']:k==='visite'?[o?.titre||'',o?.date||'',o?.lieu||'',o?.cr||'']:[o?.titre||'',o?.date||'',o?.heure||'',o?.lieu||'',String(o?.avance??7),String(o?.repete??0),o?.notes||'']);
  FL[k].forEach((i,n)=>$(i).value=d[n]);if(k==='obs')$('o-info').hidden=!!o;
- if(k==='rdv'){$((o?.type==='fixe')?'r-fixe':'r-prendre').checked=true;lab()}if(k==='poids')info();if(k==='achat'){$('t-achat').textContent='Achat : '+o.nom;ainfo()}
+ if(k==='rdv'){$((o?.type==='fixe')?'r-fixe':'r-prendre').checked=true;lab()}if(k==='poids')info();if(k==='soin')slab();if(k==='achat'){$('t-achat').textContent='Achat : '+o.nom;$('a-l').textContent=o.unite==='ml'?'Flacons':'Plaquettes';ainfo()}
  $('d-'+k).showModal();
 }
 const close_=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());edit=null};
@@ -134,13 +150,17 @@ submit('f-visite',async f=>{const t=$('v-titre').value.trim(),d=$('v-date').valu
  if(!await save('rendezvous',edit?.id,v))return;const next=first?months(d,first):'';
  if(first){const{agenda,cr,...q}=v;if(!await run(()=>db.collection('rendezvous').doc().set({...q,type:'prendre',heure:'',notes:'',date:next,fait:false})))return close_()}
  close_();if(view!=='veto')location.hash='#veto';toast(next?`Visite enregistrée. Prochain rendez-vous à prendre : ${fd(next)}.`:'Visite enregistrée.')});
-submit('f-soin',async f=>{const nom=$('s-nom').value.trim(),jour=num($('s-jour').value),pl=num($('s-plaq').value),reste=num($('s-reste').value);
- if(!nom)return err(f,'Indique le nom du médicament.');if(!(jour>0&&jour<=20))return err(f,'Indique les cachets par jour, par exemple 1.');if(!(pl>0&&pl<=1000))return err(f,'Indique combien de cachets contient une plaquette.');if(!(reste>=0&&reste<=1000))return err(f,'Indique les cachets restants, par exemple 12.');
- const o=S.traitements.find(t=>t.id===edit?.id);if(await save('traitements',edit?.id,{...(o?strip(o):{achats:[]}),nom,jour,plaquette:pl,reste,depuis:today(),avance:+$('s-avance').value})){close_();toast('Enregistré.')}});
-const ainfo=()=>{const t=S.traitements.find(x=>x.id===edit?.id),d=$('a-date').value,n=num($('a-n').value);$('a-info').textContent=!t||!d||!(n>0)?'':d<t.depuis?`Cet achat date d'avant ton dernier comptage : il ira dans la liste, sans changer le reste.`:`${cach(n*t.plaquette)} de plus, soit environ ${Math.floor(n*t.plaquette/t.jour+1e-6)} jours.`};$('a-date').oninput=$('a-n').oninput=ainfo;
-submit('f-achat',async f=>{const t=S.traitements.find(x=>x.id===edit?.id),d=$('a-date').value,n=num($('a-n').value);if(!t)return;if(!d||d>today())return err(f,"Choisis une date passée ou aujourd'hui.");if(!(n>=1&&n<=50&&n%1===0))return err(f,'Indique un nombre de plaquettes, par exemple 1.');
- const q=n*t.plaquette,x={...strip(t),achats:[...(t.achats||[]),{date:d,cachets:q}].slice(-200),...(d>=t.depuis&&{reste:stock(t,d)+q,depuis:d})};
- if(await save('traitements',t.id,x)){close_();toast(`Achat noté. Dernière dose : ${fd(calc(x).fin)}.`,()=>save('traitements',t.id,strip(t)))}});
+const sn=n=>String(rd(n)).replace('.',','),slab=()=>{const m=$('s-unite').value==='ml';$('s-l1').textContent=m?'Millilitres par jour, au total':'Cachets par jour, au total';$('s-l2').textContent=m?'Ml par flacon':'Cachets par plaquette';$('s-l3').textContent=m?'Ml restants':'Cachets restants'};$('s-unite').onchange=slab;
+submit('f-soin',async f=>{const nom=$('s-nom').value.trim(),jour=num($('s-jour').value),a=$('s-plaq').value.trim(),b=$('s-reste').value.trim(),pl=num(a),reste=num(b);
+ if(!nom)return err(f,'Indique le nom du médicament.');if(!(jour>0&&jour<=500))return err(f,'Indique la quantité par jour, en chiffres.');
+ if((a||b)&&!(pl>0&&pl<=5000&&reste>=0&&reste<=5000))return err(f,'Pour suivre le stock, remplis les deux cases en chiffres. Sinon, laisse-les vides.');
+ const o=S.traitements.find(t=>t.id===edit?.id),v={...(o?strip(o):{achats:[],debut:today()}),nom,unite:$('s-unite').value,prises:$('s-prises').value.split(','),jour,avance:+$('s-avance').value};if(o&&!o.debut)v.debut=debut(o);
+ if(a){v.plaquette=pl;v.depuis=today();v.reste=rd(reste+pris({...v,id:o?.id},today()))}else{delete v.plaquette;delete v.reste;delete v.depuis}
+ if(await save('traitements',edit?.id,v)){close_();toast('Enregistré.')}});
+const ainfo=()=>{const t=S.traitements.find(x=>x.id===edit?.id),d=$('a-date').value,n=num($('a-n').value);$('a-info').textContent=!t||!d||!(n>0)?'':d<t.depuis?`Cet achat date d'avant ton dernier comptage : il ira dans la liste, sans changer le reste.`:`${qt(t,n*t.plaquette)} de plus, soit environ ${Math.floor(n*t.plaquette/t.jour+1e-6)} jours.`};$('a-date').oninput=$('a-n').oninput=ainfo;
+submit('f-achat',async f=>{const t=S.traitements.find(x=>x.id===edit?.id),d=$('a-date').value,n=num($('a-n').value);if(!t)return;if(!d||d>today())return err(f,"Choisis une date passée ou aujourd'hui.");if(!(n>=1&&n<=50&&n%1===0))return err(f,'Indique un nombre entier, par exemple 1.');
+ const q=n*t.plaquette,x={...strip(t),achats:[...(t.achats||[]),{date:d,cachets:q}].slice(-200),...(d>=t.depuis&&{reste:rd(Math.max(t.reste,use_(t))+q)})};
+ if(await save('traitements',t.id,x)){close_();toast(`Achat noté. Dernière dose : ${fd(calc({...x,id:t.id}).fin)}.`,()=>save('traitements',t.id,strip(t)))}});
 $('q').oninput=carnet;
 
 /* agenda : rappel à 9 h si aucune heure n'est donnée */
@@ -167,6 +187,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='pris'){open_('rdv',by('rendezvous',b));$('r-fixe').checked=true;lab();$('t-rdv').textContent='Quand est le rendez-vous ?';$('r-date').value=''}
  else if(a==='fait'||a==='ed-visite')open_('visite',by('rendezvous',b));
  else if(a==='gcal'||a==='ics'){const r=b.dataset.c?rachat(by('traitements',b)):by('rendezvous',b);a==='ics'?ics(r):gcal(r,b)}
+ else if(a==='dose'){const{id,p,d}=b.dataset,h=jourDoc(d)[id]?.[p]||'',nom=by('traitements',b).nom+(PN[p]?', '+PN[p]:'');if(await cocher(d,id,p,!h))toast(h?`${nom} : décoché.`:`${nom} : donné.`,()=>cocher(d,id,p,!!h,h))}
+ else if(a==='jsel'){jSel=b.dataset.d;soins()}else if(a==='sem'){sem=Math.max(0,sem+ +b.dataset.n);jSel='';soins()}
  else if(a==='achat')open_('achat',by('traitements',b));else if(a==='ed-soin')open_('soin',by('traitements',b));
  else if(a==='photo'){const p=by('photos',b);edit={k:'photo',id:p.id};$('ph-img').src=LAPIN.url(p.asset);$('ph-meta').textContent=(p.prise?'Prise le ':'Ajoutée le ')+fd((p.prise||p.ajout).slice(0,10),{day:'numeric',month:'long',year:'numeric'});$('ph-conf').hidden=true;$('ph-hero').hidden=p.id===S.hero;$('d-photo').showModal()}
  else if(a==='ph-hero'){const id=edit.id;if(await run(()=>db.doc('profil/lapin').set({photo:id}))){close_();toast("C'est la photo d'accueil.")}}
@@ -183,17 +205,18 @@ async function start(h){
  use('assets').then(x=>{assets=x;render()});use('downloads').then(x=>{downloads=x;render()});use('mcp').then(x=>{mcp=x;render()});
  db=await use('db');if(!db){etat("Ce navigateur bloque le stockage : rien ne sera enregistré. Quitte la navigation privée, puis rouvre Lapin.");return}
  const t=setTimeout(()=>etat('Connexion lente : les données affichées peuvent ne pas être à jour.'),10000);
- const got=(k,s)=>{if(!s.metadata?.fromCache)ok[k]=1;if(Object.keys(ok).length>5){clearTimeout(t);etat()}render()};
+ const got=(k,s)=>{if(!s.metadata?.fromCache)ok[k]=1;if(Object.keys(ok).length>6){clearTimeout(t);etat()}render()};
  const dead=()=>{clearTimeout(t);etat("La connexion au carnet est coupée. Ferme puis rouvre Lapin.")};
- for(const c of['poids','observations','rendezvous','photos','traitements'])db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({...d.data(),id:d.id})).filter(o=>c==='poids'?/^\d{4}-\d\d-\d\d$/.test(o.id)&&o.kg>0:c==='photos'?o.asset&&o.ajout:c==='traitements'?o.nom&&o.jour>0&&o.depuis&&o.reste>=0:o.date&&(o.texte||o.titre));if(c==='poids')S.poids.sort((a,b)=>a.id.localeCompare(b.id));got(c,s)},dead);
+ for(const c of['poids','observations','rendezvous','photos','traitements','donnees'])db.collection(c).onSnapshot(s=>{S[c]=s.docs.map(d=>({...d.data(),id:d.id})).filter(o=>c==='poids'?/^\d{4}-\d\d-\d\d$/.test(o.id)&&o.kg>0:c==='photos'?o.asset&&o.ajout:c==='traitements'?o.nom&&o.jour>0:c==='donnees'?/^\d{4}-\d\d-\d\d$/.test(o.id):o.date&&(o.texte||o.titre));if(c==='poids')S.poids.sort((a,b)=>a.id.localeCompare(b.id));got(c,s)},dead);
  db.doc('profil/lapin').onSnapshot(s=>{S.hero=s.data()?.photo||null;got('profil',s)},dead);
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+let jv=today();setInterval(()=>{if(jv!==today()){jv=today();jSel='';sem=0;render()}},20000);
 const hot=null;
 /* sauvegarde et installation */
 const sauve=()=>{const d=localStorage.getItem('lapin-sauvegarde');$('sauve-t').textContent='Tes données restent uniquement sur cet appareil. Garde une copie ailleurs, au cas où tu le perdrais ou en changerais. '+(d?`Dernière sauvegarde : ${fd(d)}.`:'Aucune sauvegarde pour le moment.')};sauve();
 $('exp').onclick=async()=>{const b=$('exp');b.disabled=true;try{const f=new File([JSON.stringify(await LAPIN.dump())],'lapin-sauvegarde-'+today()+'.json',{type:'application/json'});await LAPIN.save(f);localStorage.setItem('lapin-sauvegarde',today());sauve();toast('Copie créée. Range le fichier dans ton cloud ou envoie-le-toi.')}catch(e){if(e?.name!=='AbortError')toast("La sauvegarde n'a pas pu être créée.")}finally{b.disabled=false}};
-$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=await LAPIN.load(JSON.parse(await f.text()));toast(`Sauvegarde reprise : ${n} éléments.`)}catch(x){toast(x?.name==='QuotaExceededError'?"Pas assez de place sur le téléphone. Rien n'a été repris.":"Ce fichier n'est pas une sauvegarde de Lapin. Rien n'a changé.")}};
+$('imp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=await LAPIN.load(JSON.parse(await f.text()));toast(n?`Sauvegarde reprise : ${n} élément${n>1?'s':''} ajouté${n>1?'s':''}.`:'Tout était déjà là, rien n\'a changé.')}catch(x){toast(x?.name==='QuotaExceededError'?"Pas assez de place sur le téléphone. Rien n'a été repris.":"Ce fichier n'est pas une sauvegarde de Lapin. Rien n'a changé.")}};
 const seul=matchMedia('(display-mode: standalone)').matches||navigator.standalone;let inv;
 if(!seul&&/iphone|ipad/i.test(navigator.userAgent)){$('install').hidden=false;$('install-a').hidden=true;$('install-t').textContent="Dans Safari, touche Partager puis « Sur l'écran d'accueil ». Fais-le avant de saisir tes données : l'application installée a son propre carnet."}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();inv=e;$('install').hidden=false;$('install-t').textContent="Lapin aura son icône et s'ouvrira en plein écran, même sans connexion."});

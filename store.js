@@ -17,11 +17,13 @@ const save=async f=>{if(navigator.maxTouchPoints&&f.name.endsWith('.json')&&navi
 const downloads={save:x=>save(new File([x.data],x.filename,{type:'text/calendar'}))};
 const b64=b=>new Promise((ok,ko)=>{const r=new FileReader;r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>ko(r.error);r.readAsDataURL(b)});
 const dump=async()=>{const photos={};for(const[k,v]of await tout(base,'photos'))photos[k]=await b64(v);return{app:'lapin',version:1,docs:Object.fromEntries(docs),photos}};
-const COLS=/^(poids|observations|rendezvous|photos|traitements|profil)\/[\w.~:@+-]{1,120}$/;
+const COLS=/^(poids|observations|rendezvous|photos|traitements|donnees|profil)\/[\w.~:@+-]{1,120}$/;
 const load=async o=>{if(o?.app!=='lapin'||o.version!==1||typeof o.docs!=='object'||!o.docs)throw Error('format');
  const d=Object.entries(o.docs),ph=Object.entries(o.photos||{}).map(([k,v])=>{if(!/^[\w-]{1,120}$/.test(k))throw Error('format');return[k,new Blob([Uint8Array.from(atob(v),c=>c.charCodeAt(0))],{type:'image/jpeg'})]});
  for(const[k,v]of d)if(!COLS.test(k)||!v||typeof v!=='object'||Array.isArray(v))throw Error('format');
- await ecrire((s,p)=>{for(const[k,v]of d)s.put(v,k);for(const[k,v]of ph)p.put(v,k)});
- for(const[k,v]of ph)poser(k,v);for(const[k,v]of d)docs.set(k,v);prevenir();return d.filter(([k])=>!k.startsWith('profil/')).length};
+ /* ce qui est déjà sur l'appareil n'est jamais remplacé */
+ const nd=d.filter(([k])=>!docs.has(k)),np=ph.filter(([k])=>!urls.has(k));
+ await ecrire((s,p)=>{for(const[k,v]of nd)s.put(v,k);for(const[k,v]of np)p.put(v,k)});
+ for(const[k,v]of np)poser(k,v);for(const[k,v]of nd)docs.set(k,v);prevenir();return nd.filter(([k])=>!k.startsWith('profil/')).length};
 return{url:id=>urls.get(id)||'',dump,load,save,use:async n=>await pret?({db,assets,downloads,mcp:{}})[n]:null};
 })();

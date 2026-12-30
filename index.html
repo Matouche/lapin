@@ -4,8 +4,8 @@
 <meta name="description" content="Un carnet de santé pour chat, gardé sur ton téléphone.">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#17352d">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17352d">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2f3d47">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2f3d47">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-180.png">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Lapin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,7 +16,7 @@
 <section class="view" id="v-accueil">
  <div class="hero"><div class="wrap"><div class="txt"><h1>Lapin</h1><p id="resume"></p></div><div class="pic"><div class="im" id="pic">
  <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Portrait dessiné d'un chat gris et roux">
-  <path fill="#2a5548" d="M-200-100h800v400h-800z"/><circle cx="292" cy="120" r="92" fill="#d9a944"/>
+  <path fill="#46606f" d="M-200-100h800v400h-800z"/><circle cx="292" cy="120" r="92" fill="#d99a62"/>
   <g transform="translate(48 0)"><path fill="#7b746d" d="M48 300C46 246 50 212 62 190L54 96c-1-9 7-12 14-7l52 42c20-6 42-6 62 0l52-42c7-5 15-2 14 7l-8 94c14 24 18 58 16 110z"/>
   <path fill="#625b55" d="M200 128l34-39c7-5 15-2 14 7l-8 94c14 24 18 58 16 110h-46c10-60 8-120-10-172z"/>
   <path fill="#c58a5a" d="M151 127c-10 0-20 1-31 4 4 26 12 48 27 66 6-22 8-46 4-70zM62 232c14-4 30 6 34 22-10 12-30 14-46 10 2-14 6-26 12-32z"/>
@@ -27,6 +27,7 @@
   <path fill="none" stroke="#f0ece6" stroke-width="2" stroke-linecap="round" d="M112 232l-66-10M112 241l-68 6M190 232l66-10M190 241l68 6"/><path fill="none" stroke="#2f2a27" stroke-width="2.500" stroke-linecap="round" d="M151 237v8c-3 10-18 11-23 3M151 245c3 10 18 11 23 3"/></g>
  </svg></div><a href="#photos">Album photo</a></div></div></div>
  <div class="wrap">
+  <div id="h-doses"></div>
   <form id="f-jour" class="weigh" novalidate><label class="kg" for="jour-kg"><b id="jour-lab">Poids du jour</b><input id="jour-kg" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="4,20"><span>kg</span></label><button id="jour-ok">Enregistrer</button><p class="err" id="jour-err" role="alert" style="grid-column:1/-1" hidden></p></form>
   <div id="alertes" style="display:grid;gap:10px"></div>
   <div id="h-soin"></div>
@@ -48,7 +49,7 @@
  <div class="wrap"><div id="l-rdv"></div><div id="l-fait"></div></div></section>
 
 <section class="view" id="v-soins" hidden><div class="top"><div class="wrap"><h2>Médicaments</h2><button data-act="new-soin">Ajouter</button></div></div>
- <div class="wrap"><div id="l-soins"></div></div></section>
+ <div class="wrap"><div id="l-jour"></div><div id="l-soins"></div></div></section>
 
 <section class="view" id="v-photos" hidden><div class="top"><div class="wrap"><h2>Photos</h2><label class="file" id="up"><input type="file" id="file" accept="image/*" multiple>Ajouter des photos</label></div></div>
  <div class="wrap"><div id="l-photos"></div></div></section>
@@ -68,9 +69,9 @@
 
 <dialog id="d-visite" aria-labelledby="t-visite"><form id="f-visite" novalidate><h3 id="t-visite">Visite chez le véto</h3><label for="v-titre">Motif<input id="v-titre" list="motifs" autocomplete="off" placeholder="Vaccin, contrôle…"></label><div class="two"><label for="v-date">Date<input id="v-date" type="date"></label><label for="v-lieu">Clinique<input id="v-lieu" autocomplete="off"></label></div><label for="v-cr">Compte rendu<textarea id="v-cr" placeholder="Ce qu'a dit le véto, résultats, ordonnance, prochaine étape…"></textarea></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
 
-<dialog id="d-soin" aria-labelledby="t-soin"><form id="f-soin" novalidate><h3 id="t-soin">Médicament</h3><label for="s-nom">Nom<input id="s-nom" autocomplete="off"></label><div class="two"><label for="s-jour">Cachets par jour<input id="s-jour" inputmode="decimal" autocomplete="off" placeholder="1"></label><label for="s-plaq">Cachets par plaquette<input id="s-plaq" inputmode="decimal" autocomplete="off" placeholder="20"></label></div><label for="s-reste">Cachets restants, dose d'aujourd'hui comprise<input id="s-reste" inputmode="decimal" autocomplete="off" placeholder="12"></label><label for="s-avance">Me prévenir avant la fin<select id="s-avance"><option value="3">3 jours avant</option><option value="7">1 semaine avant</option><option value="14">2 semaines avant</option></select></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+<dialog id="d-soin" aria-labelledby="t-soin"><form id="f-soin" novalidate><h3 id="t-soin">Médicament</h3><label for="s-nom">Nom<input id="s-nom" autocomplete="off"></label><div class="two"><label for="s-unite">Forme<select id="s-unite"><option value="cachet">Cachets</option><option value="ml">Sirop, en ml</option></select></label><label for="s-prises">Prises<select id="s-prises"><option value="jour">1 fois par jour</option><option value="matin,soir">Matin et soir</option><option value="matin,midi,soir">Matin, midi et soir</option></select></label></div><label for="s-jour"><span id="s-l1"></span><input id="s-jour" inputmode="decimal" autocomplete="off"></label><p class="meta">Pour suivre le stock, remplis aussi ces deux cases. Sinon, laisse-les vides.</p><div class="two"><label for="s-plaq"><span id="s-l2"></span><input id="s-plaq" inputmode="decimal" autocomplete="off"></label><label for="s-reste"><span id="s-l3"></span><input id="s-reste" inputmode="decimal" autocomplete="off"></label></div><label for="s-avance">Me prévenir avant la fin<select id="s-avance"><option value="3">3 jours avant</option><option value="7">1 semaine avant</option><option value="14">2 semaines avant</option></select></label><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="txt del" data-act="del">Supprimer</button><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
 
-<dialog id="d-achat" aria-labelledby="t-achat"><form id="f-achat" novalidate><h3 id="t-achat">Nouvel achat</h3><div class="two"><label for="a-date">Acheté le<input id="a-date" type="date"></label><label for="a-n">Plaquettes<input id="a-n" inputmode="numeric" autocomplete="off"></label></div><p class="meta" id="a-info"></p><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
+<dialog id="d-achat" aria-labelledby="t-achat"><form id="f-achat" novalidate><h3 id="t-achat">Nouvel achat</h3><div class="two"><label for="a-date">Acheté le<input id="a-date" type="date"></label><label for="a-n"><span id="a-l"></span><input id="a-n" inputmode="numeric" autocomplete="off"></label></div><p class="meta" id="a-info"></p><p class="err" role="alert" hidden></p><div class="end"><button type="button" class="ghost" data-act="close">Annuler</button><button>Enregistrer</button></div></form></dialog>
 
 <dialog id="d-photo" aria-label="Photo"><div class="in"><img id="ph-img" alt=""><p class="meta" id="ph-meta"></p><p id="ph-conf" class="err" hidden>Supprimer cette photo pour de bon ?</p><div class="end"><button type="button" class="txt del" data-act="ph-del">Supprimer</button><button type="button" class="ghost" data-act="close">Fermer</button><button type="button" data-act="ph-hero" id="ph-hero">Mettre à l'accueil</button></div></div></dialog>
 <div id="toast" role="status" hidden><span></span><button hidden>Annuler</button></div>
