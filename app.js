@@ -28,8 +28,8 @@ const due=r=>days(today(),r.date)<=(+r.avance||0);
 const last=()=>S.poids[S.poids.length-1];
 function accueil(){
  const w=last(),t=S.poids.find(p=>p.id===today()),r=pend();
- const A=aDonner(today()),F=A.filter(x=>x.h).length,wt=!w?(A.length?'':'Son carnet est prêt. Commence par la pesée du jour.'):t?`${kg(t.kg)} kg aujourd'hui. Pesée faite.`:`${kg(w.kg)} kg à la dernière pesée, ${dist(w.id)}.`;
- $('resume').textContent=(A.length?(F===A.length?'Tous ses traitements du jour sont donnés. ':`Encore ${A.length-F} prise${A.length-F>1?'s':''} à donner aujourd'hui. `):'')+wt;
+ const A=aDonner(today()),F=A.filter(x=>x.h).length;
+ $('resume').innerHTML=!w&&!A.length?'Son carnet est prêt. Commence par la pesée du jour.':(A.length?`<span>Médicaments : <b>${F===A.length?'tous donnés':A.length-F+' à donner'}</b></span>`:'')+`<span>Poids du jour : <b>${t?kg(t.kg)+' kg':'à noter'}</b></span>`;
  $('h-doses').innerHTML=A.length?'<h3 style="margin-bottom:12px">Traitements du jour</h3>'+doses(today()):'';
  $('jour-lab').textContent=t?'Poids du jour, déjà noté':'Poids du jour';$('jour-ok').textContent=t?'Corriger':'Enregistrer';
  if(!jourTouched&&document.activeElement!==$('jour-kg'))$('jour-kg').value=t?kg(t.kg):'';
