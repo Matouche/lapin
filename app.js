@@ -24,7 +24,14 @@ const err=(form,t)=>{const e=form.querySelector('.err');e.textContent=t||'';e.hi
 
 /* rendu */
 const pend=()=>S.rendezvous.filter(r=>!r.fait).sort((a,b)=>(a.date+(a.heure||'99')).localeCompare(b.date+(b.heure||'99')));
-const due=r=>days(today(),r.date)<=(+r.avance||0);
+/* échéance d'un rendez-vous à prendre : r.date en est toujours le dernier jour */
+const quand=r=>r.type==='fixe'?'fixe':r.quand||'avant',LOIN='9999-12-31';
+const debR=r=>quand(r)==='mois'?r.date.slice(0,8)+'01':r.date;
+const finMois=m=>{const[a,b]=m.split('-').map(Number);return iso(new Date(a,b,0))};
+const nomMois=(d,c)=>D(d).toLocaleDateString('fr-FR',{month:c||'long',...(D(d).getFullYear()!==new Date().getFullYear()&&{year:'numeric'})});
+const tard=r=>{const q=quand(r);return !['fixe','des','sans'].includes(q)&&(q==='vers'?shift(r.date,7):r.date)<today()};
+const due=r=>{const q=quand(r);return q==='des'||q!=='sans'&&days(today(),debR(r))<=(+r.avance||0)};
+const ech=r=>{const q=quand(r),j=fd(r.date),h=r.heure?' à '+hh(r.heure):'',d=', '+dist(r.date);return q==='fixe'?j+h+d:'À prendre '+(q==='mois'?'courant '+nomMois(r.date)+(tard(r)?', mois passé':''):q==='des'?'dès que possible':q==='sans'?'quand tu veux, sans échéance':q==='le'?'le '+j+h+d:q+' le '+j+d)};
 const last=()=>S.poids[S.poids.length-1];
 function accueil(){
  const w=last(),t=S.poids.find(p=>p.id===today()),r=pend();
@@ -34,9 +41,9 @@ function accueil(){
  $('jour-lab').textContent=t?'Poids du jour, déjà noté':'Poids du jour';$('jour-ok').textContent=t?'Corriger':'Enregistrer';
  if(!jourTouched&&document.activeElement!==$('jour-kg'))$('jour-kg').value=t?kg(t.kg):'';
  $('jour-kg').placeholder=w?kg(w.kg):'4,20';
- $('alertes').innerHTML=r.filter(due).map(x=>{const late=x.type!=='fixe'&&x.date<today(),fut=x.date>today();return `<div class="alert ${late?'late':''}"><h3>${esc(x.titre)}</h3><p>${x.type==='fixe'?'Rendez-vous':'À prendre'} ${esc(fd(x.date))}${x.heure?' à '+esc(hh(x.heure)):''}, ${dist(x.date)}</p>${x.type==='fixe'?fut?'':`<button class="sm" data-act="fait" data-id="${esc(x.id)}">Noter le compte rendu</button>`:`<button class="sm" data-act="pris" data-id="${esc(x.id)}">J'ai pris le rendez-vous</button>`}</div>`}).join('');
- const n=r.find(x=>x.type==='fixe'&&x.date>=today())||r.find(x=>x.date>=today());
- $('h-rdv').innerHTML=n?`<p class="num" style="font-size:22px">${esc(n.titre)}</p><p class="meta" style="margin-top:4px">${n.type==='fixe'?'':'À prendre, '}${esc(fd(n.date))}${n.heure?' à '+esc(hh(n.heure)):''}, ${dist(n.date)}</p>`:`<p class="meta">Rien de programmé.</p><div class="acts"><button class="ghost sm" data-act="new-rdv">Programmer</button></div>`;
+ $('alertes').innerHTML=r.filter(due).map(x=>{const late=tard(x),fut=x.date>today();return `<div class="alert ${late?'late':''}"><h3>${esc(x.titre)}</h3><p>${x.type==='fixe'?'Rendez-vous ':''}${esc(ech(x))}</p>${x.type==='fixe'?fut?'':`<button class="sm" data-act="fait" data-id="${esc(x.id)}">Noter le compte rendu</button>`:`<button class="sm" data-act="pris" data-id="${esc(x.id)}">J'ai pris le rendez-vous</button>`}</div>`}).join('');
+ const n=r.find(x=>x.type==='fixe'&&x.date>=today())||r.find(x=>x.date>=today()||quand(x)==='des');
+ $('h-rdv').innerHTML=n?`<p class="num" style="font-size:22px">${esc(n.titre)}</p><p class="meta" style="margin-top:4px">${esc(ech(n))}</p>`:`<p class="meta">Rien de programmé.</p><div class="acts"><button class="ghost sm" data-act="new-rdv">Programmer</button></div>`;
  const o=obs()[0];$('h-obs').innerHTML=(o?`<p class="note">${esc(o.texte.length>160?o.texte.slice(0,160)+'…':o.texte)}</p><p class="meta">${esc(o.cat)}, ${dist(o.date)}</p>`:'<p class="meta">Aucune note pour le moment.</p>')+'<div class="acts"><button class="ghost sm" data-act="new-obs">Noter une observation</button></div>';
  $('h-soin').innerHTML=S.traitements.filter(t=>calc(t)?.due).map(t=>`<div class="alert" style="outline:2.500px solid var(--hot)"><h3>${esc(t.nom)}</h3><p>${calc(t).n?'Pense à en racheter.':'Il faut en racheter.'} ${phr(t)}</p><button class="sm" data-act="achat" data-id="${esc(t.id)}">J'en ai racheté</button></div>`).join('');
  const h=S.photos.find(p=>p.id===S.hero);const cur=$('pic').querySelector('img');
@@ -105,10 +112,10 @@ function carnet(){
  const nz=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=nz($('q').value.trim()),a=obs().filter(o=>(!cat||o.cat===cat)&&(!q||nz(o.texte+' '+o.cat).includes(q)));
  $('l-obs').innerHTML=!S.observations.length?'<div class="empty"><h3>Le carnet est vide</h3><p style="margin-top:6px">Note ce qui sort de l\'ordinaire : un repas boudé, une sieste inhabituelle, un traitement donné. Tu retrouveras tout devant le véto.</p></div>':!a.length?'<p class="meta">Aucune note ne correspond.</p>':'<ul class="list">'+a.map(o=>`<li><div class="row"><p class="meta">${esc(o.cat)}, ${esc(fd(o.date))}${o.heure?' à '+esc(hh(o.heure)):''}</p><button class="ghost sm" data-act="ed-obs" data-id="${esc(o.id)}">Modifier</button></div><p class="note">${esc(o.texte)}</p></li>`).join('')+'</ul>';
 }
-const sig=r=>[r.type,r.titre,r.date,r.heure,r.avance].join('|');
+const sig=r=>[r.type,r.titre,r.date,r.heure,r.avance,...(r.quand?[r.quand]:[])].join('|');
 function veto(){
  const a=pend(),f=S.rendezvous.filter(r=>r.fait).sort((x,y)=>y.date.localeCompare(x.date));
- $('l-rdv').innerHTML=!a.length?'<div class="empty"><h3>Rien de programmé</h3><p style="margin-top:6px">Ajoute un rendez-vous déjà fixé, ou un pense-bête pour en prendre un plus tard : vaccin, contrôle annuel, vermifuge.</p></div>':'<ul class="list">'+a.map(r=>{const i=esc(r.id),g=r.agenda;return `<li><div class="row"><h3>${esc(r.titre)}</h3><button class="ghost sm" data-act="ed-rdv" data-id="${i}">Modifier</button></div><p style="margin-top:2px;${r.date<today()&&r.type!=='fixe'?'color:var(--hot);font-weight:600':''}">${r.type==='fixe'?'':'À prendre, '}${esc(fd(r.date))}${r.heure?' à '+esc(hh(r.heure)):''}, ${dist(r.date)}</p>${r.lieu?`<p class="meta">${esc(r.lieu)}</p>`:''}${r.notes?`<p class="meta note">${esc(r.notes)}</p>`:''}${g?`<p class="meta">${g===sig(r)?"Alerte ajoutée à ton agenda.":"Modifié depuis : supprime l'ancienne alerte dans ton agenda, puis ajoute la nouvelle."}</p>`:''}<div class="acts">${r.type==='fixe'?r.date>today()?'':`<button class="sm" data-act="fait" data-id="${i}">Noter le compte rendu</button>`:`<button class="sm" data-act="pris" data-id="${i}">J'ai pris le rendez-vous</button>`}${g!==sig(r)&&r.date>=today()?(mcp?`<button class="ghost sm" data-act="gcal" data-id="${i}">Google Agenda</button>`:'')+(downloads?`<button class="ghost sm" data-act="ics" data-id="${i}">Agenda du téléphone</button>`:''):''}</div></li>`}).join('')+'</ul>';
+ $('l-rdv').innerHTML=!a.length?'<div class="empty"><h3>Rien de programmé</h3><p style="margin-top:6px">Ajoute un rendez-vous déjà fixé, ou un pense-bête pour en prendre un plus tard : vaccin, contrôle annuel, vermifuge.</p></div>':'<ul class="list">'+a.map(r=>{const i=esc(r.id),g=r.agenda;return `<li><div class="row"><h3>${esc(r.titre)}</h3><button class="ghost sm" data-act="ed-rdv" data-id="${i}">Modifier</button></div><p style="margin-top:2px;${tard(r)?'color:var(--hot);font-weight:600':''}">${esc(ech(r))}</p>${r.lieu?`<p class="meta">${esc(r.lieu)}</p>`:''}${r.notes?`<p class="meta note">${esc(r.notes)}</p>`:''}${g?`<p class="meta">${g===sig(r)?"Alerte ajoutée à ton agenda.":"Modifié depuis : supprime l'ancienne alerte dans ton agenda, puis ajoute la nouvelle."}</p>`:''}<div class="acts">${r.type==='fixe'?r.date>today()?'':`<button class="sm" data-act="fait" data-id="${i}">Noter le compte rendu</button>`:`<button class="sm" data-act="pris" data-id="${i}">J'ai pris le rendez-vous</button>`}${g!==sig(r)&&quand(r)!=='sans'&&(r.date>=today()||quand(r)==='des')?(mcp?`<button class="ghost sm" data-act="gcal" data-id="${i}">Google Agenda</button>`:'')+(downloads?`<button class="ghost sm" data-act="ics" data-id="${i}">Agenda du téléphone</button>`:''):''}</div></li>`}).join('')+'</ul>';
  $('l-fait').innerHTML=`<div class="row" style="margin-bottom:14px"><h3>Visites passées</h3><button class="ghost sm" data-act="new-visite">Ajouter</button></div>`+(f.length?'<ul class="list">'+f.map(r=>`<li><div class="row"><h3 style="font-size:18px">${esc(r.titre)}</h3><button class="ghost sm" data-act="ed-visite" data-id="${esc(r.id)}">${r.cr?'Modifier':'Compléter'}</button></div><p class="meta">${esc(fd(r.date,{day:'numeric',month:'long',year:'numeric'}))}${r.lieu?', '+esc(r.lieu):''}</p><p class="note${r.cr?'':' meta'}">${r.cr?esc(r.cr):'Pas encore de compte rendu.'}</p></li>`).join('')+'</ul>':'<p class="meta">Note ici les visites déjà faites et ce que le véto a dit.</p>');
 }
 function photos(){
@@ -126,14 +133,19 @@ document.querySelector('nav').addEventListener('click',e=>{const a=e.target.clos
 /* formulaires */
 $('o-cat').innerHTML=CATS.map(c=>`<option>${c}</option>`).join('');
 const FL={poids:['p-kg','p-date'],obs:['o-texte','o-cat','o-date','o-heure'],rdv:['r-titre','r-date','r-heure','r-lieu','r-avance','r-repete','r-notes'],soin:['s-nom','s-unite','s-prises','s-jour','s-plaq','s-reste','s-avance'],achat:['a-date','a-n'],visite:['v-titre','v-date','v-lieu','v-cr']},COL={poids:'poids',obs:'observations',rdv:'rendezvous',soin:'traitements',achat:'traitements',visite:'rendezvous'};
-const lab=()=>{$('r-datelab').textContent=$('r-fixe').checked?'Date':"À prendre d'ici le"};
-$('r-fixe').onchange=$('r-prendre').onchange=lab;
+const coche=n=>document.querySelector(`input[name="${n}"]:checked`)?.value||'';
+const lesMois=m=>{const n=today().slice(0,7),a=Array.from({length:12},(_,i)=>months(n+'-01',i).slice(0,7));if(m&&!a.includes(m))a.unshift(m);
+ $('r-mois').innerHTML=a.map(x=>`<label><input type="radio" name="r-m" value="${x}" ${x===m?'checked':''}><span>${esc(nomMois(x+'-01','short'))}</span></label>`).join('')};
+const lab=()=>{const f=$('r-fixe').checked,q=f?'fixe':coche('r-q'),cache=(i,v)=>$(i).closest('label').hidden=v;$('r-ech').hidden=f;$('r-mois').hidden=q!=='mois';
+ cache('r-date',['mois','des','sans'].includes(q));cache('r-heure',!['fixe','le'].includes(q));cache('r-avance',['des','sans'].includes(q));
+ $('r-datelab').textContent={avant:'Avant le',vers:'Vers le'}[q]||'Date';$('r-avance').options[0].text=q==='mois'?'Au début du mois':'Le jour même';$('r-avance').previousSibling.textContent=q==='mois'?'Me prévenir, avant ce mois':'Me prévenir'};
+$('f-rdv').addEventListener('change',e=>{if(e.target.type==='radio'){err($('f-rdv'));lab()}});
 const info=()=>{const o=S.poids.find(p=>p.id===$('p-date').value);const on=o&&edit?.id!==o.id;$('p-info').hidden=!on;if(on)$('p-info').textContent=`Remplacera les ${kg(o.kg)} kg déjà notés ce jour-là.`};$('p-date').oninput=info;
 function open_(k,o,v){
  edit={k,id:o?.id||null};const f=$('f-'+k);err(f);{const x=f.querySelector('.del');if(x)x.hidden=!o}
  const d=v||(k==='poids'?[o?kg(o.kg):'',o?.id||today()]:k==='obs'?[o?.texte||'',o?.cat||cat||'Appétit',o?.date||'',o?.heure||'']:k==='soin'?[o?.nom||'',o?.unite||'cachet',o?prises(o).join():'jour',o?sn(o.jour):'',o&&suivi(o)?sn(o.plaquette):'',o&&suivi(o)?sn(calc(o).q):'',String(o?.avance??7)]:k==='achat'?[today(),'1']:k==='visite'?[o?.titre||'',o?.date||'',o?.lieu||'',o?.cr||'']:[o?.titre||'',o?.date||'',o?.heure||'',o?.lieu||'',String(o?.avance??7),String(o?.repete??0),o?.notes||'']);
  FL[k].forEach((i,n)=>$(i).value=d[n]);if(k==='obs')$('o-info').hidden=!!o;
- if(k==='rdv'){$((o?.type==='fixe')?'r-fixe':'r-prendre').checked=true;lab()}if(k==='poids')info();if(k==='soin')slab();if(k==='achat'){$('t-achat').textContent='Achat : '+o.nom;$('a-l').textContent=o.unite==='ml'?'Flacons':'Plaquettes';ainfo()}
+ if(k==='rdv'){$((o?.type==='fixe')?'r-fixe':'r-prendre').checked=true;const q=!o||o.type==='fixe'?'mois':quand(o);document.querySelector(`input[name="r-q"][value="${q}"]`).checked=true;lesMois(o&&o.type!=='fixe'&&q==='mois'?o.date.slice(0,7):'');if(o&&['mois','des','sans'].includes(quand(o)))$('r-date').value='';lab()}if(k==='poids')info();if(k==='soin')slab();if(k==='achat'){$('t-achat').textContent='Achat : '+o.nom;$('a-l').textContent=o.unite==='ml'?'Flacons':'Plaquettes';ainfo()}
  $('d-'+k).showModal();
 }
 const close_=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());edit=null};
@@ -145,13 +157,14 @@ submit('f-poids',async f=>{const n=parseKg($('p-kg').value),d=$('p-date').value,
  if(await save('poids',d,{kg:n})){if(old&&old!==d)await run(()=>db.collection('poids').doc(old).delete());close_();toast('Pesée enregistrée.')}});
 submit('f-obs',async f=>{const t=$('o-texte').value.trim();if(!t)return err(f,"Écris d'abord ta note.");const d=$('o-date').value||today(),h=$('o-heure').value||($('o-date').value?'':now());if(d>today())return err(f,"Choisis une date passée ou aujourd'hui.");
  if(await save('observations',edit?.id,{texte:t,cat:$('o-cat').value,date:d,heure:h})){close_();toast('Observation enregistrée.')}});
-submit('f-rdv',async f=>{const t=$('r-titre').value.trim(),d=$('r-date').value;if(!t)return err(f,'Indique le motif.');if(!d)return err(f,'Choisis une date.');
- const o=S.rendezvous.find(r=>r.id===edit?.id);const n={type:$('r-fixe').checked?'fixe':'prendre',titre:t,date:d,heure:$('r-heure').value,lieu:$('r-lieu').value.trim(),avance:+$('r-avance').value,repete:+$('r-repete').value,notes:$('r-notes').value.trim(),fait:o?.fait||false,...(o?.agenda&&{agenda:o.agenda})};
- if(await save('rendezvous',edit?.id,n)){close_();if(view!=='veto')location.hash='#veto';toast(mcp||downloads?'Enregistré. Ajoute l\'alerte à ton agenda pour recevoir le rappel sur ton téléphone.':'Enregistré.')}});
+submit('f-rdv',async f=>{const o=S.rendezvous.find(r=>r.id===edit?.id),t=$('r-titre').value.trim(),fixe=$('r-fixe').checked,q=fixe?'':coche('r-q'),m=coche('r-m');if(!t)return err(f,'Indique le motif.');if(q==='mois'&&!m)return err(f,'Choisis un mois.');
+ const d=q==='mois'?finMois(m):q==='sans'?LOIN:q==='des'?(o?.quand==='des'?o.date:today()):$('r-date').value;if(!d)return err(f,'Choisis une date.');
+ const n={type:fixe?'fixe':'prendre',...(q&&{quand:q}),titre:t,date:d,heure:fixe||q==='le'?$('r-heure').value:'',lieu:$('r-lieu').value.trim(),avance:+$('r-avance').value,repete:+$('r-repete').value,notes:$('r-notes').value.trim(),fait:o?.fait||false,...(o?.agenda&&{agenda:o.agenda})};
+ if(await save('rendezvous',edit?.id,n)){close_();if(view!=='veto')location.hash='#veto';toast(q!=='sans'&&(mcp||downloads)?'Enregistré. Ajoute l\'alerte à ton agenda pour recevoir le rappel sur ton téléphone.':'Enregistré.')}});
 submit('f-visite',async f=>{const t=$('v-titre').value.trim(),d=$('v-date').value;if(!t)return err(f,'Indique le motif.');if(!d||d>today())return err(f,"Choisis une date passée ou aujourd'hui.");
  const o=S.rendezvous.find(x=>x.id===edit?.id),first=o&&!o.fait&&+o.repete,v={type:'fixe',heure:'',avance:7,repete:0,notes:'',...(o&&strip(o)),titre:t,date:d,lieu:$('v-lieu').value.trim(),cr:$('v-cr').value.trim(),fait:true};
  if(!await save('rendezvous',edit?.id,v))return;const next=first?months(d,first):'';
- if(first){const{agenda,cr,...q}=v;if(!await run(()=>db.collection('rendezvous').doc().set({...q,type:'prendre',heure:'',notes:'',date:next,fait:false})))return close_()}
+ if(first){const{agenda,cr,quand:_,...q}=v;if(!await run(()=>db.collection('rendezvous').doc().set({...q,type:'prendre',heure:'',notes:'',date:next,fait:false})))return close_()}
  close_();if(view!=='veto')location.hash='#veto';toast(next?`Visite enregistrée. Prochain rendez-vous à prendre : ${fd(next)}.`:'Visite enregistrée.')});
 const sn=n=>String(rd(n)).replace('.',','),slab=()=>{const m=$('s-unite').value==='ml';$('s-l1').textContent=m?'Millilitres par jour, au total':'Cachets par jour, au total';$('s-l2').textContent=m?'Ml par flacon':'Cachets par plaquette';$('s-l3').textContent=m?'Ml restants':'Cachets restants'};$('s-unite').onchange=slab;
 submit('f-soin',async f=>{const nom=$('s-nom').value.trim(),jour=num($('s-jour').value),a=$('s-plaq').value.trim(),b=$('s-reste').value.trim(),pl=num(a),reste=num(b);
@@ -167,8 +180,8 @@ submit('f-achat',async f=>{const t=S.traitements.find(x=>x.id===edit?.id),d=$('a
 $('q').oninput=carnet;
 
 /* agenda : rappel à 9 h si aucune heure n'est donnée */
-const plan=r=>{const s=D(r.date),[h,m]=(r.heure||'09:00').split(':').map(Number);s.setHours(h,m);const e=new Date(+s+(r.type==='fixe'?30:15)*6e4),loc=d=>iso(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes())+':00';
- return{t:r.type==='rachat'?'Racheter '+r.titre+' pour Lapin':(r.type==='fixe'?'Véto Lapin : ':'Prendre rendez-vous véto pour Lapin : ')+r.titre,s:loc(s),e:loc(e),al:[...new Set([(+r.avance||0)*1440,r.type==='fixe'?120:0])]}};
+const plan=r=>{const souple=r.type==='prendre'&&r.quand,s=D(souple&&debR(r)<=today()?shift(today(),1):souple?debR(r):r.date),[h,m]=(r.heure||'09:00').split(':').map(Number);s.setHours(h,m);const e=new Date(+s+(r.type==='fixe'?30:15)*6e4),loc=d=>iso(d)+'T'+p2(d.getHours())+':'+p2(d.getMinutes())+':00';
+ return{t:r.type==='rachat'?'Racheter '+r.titre+' pour Lapin':(r.type==='fixe'?'Véto Lapin : ':'Prendre rendez-vous véto pour Lapin : ')+r.titre+(quand(r)==='mois'&&r.type==='prendre'?' (courant '+nomMois(r.date)+')':''),s:loc(s),e:loc(e),al:[...new Set([(+r.avance||0)*1440,r.type==='fixe'?120:0])]}};
 async function gcal(r){const p=plan(r),c=s=>s.replace(/[-:]/g,'');window.open('https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',text:p.t,dates:c(p.s)+'/'+c(p.e),...(r.lieu&&{location:r.lieu}),...(r.notes&&{details:r.notes})}),'_blank','noopener');toast("Dans Google Agenda, règle la notification, puis enregistre.")}
 async function ics(r){const p=plan(r),c=s=>s.replace(/[-:]/g,''),x=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/\r?\n/g,'\\n'),u=new Date().toISOString().replace(/[-:]|\.\d+/g,'');
  const t=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Lapin//FR','BEGIN:VEVENT','UID:'+r.id+'-'+u+'@lapin','DTSTAMP:'+u,'DTSTART:'+c(p.s),'DTEND:'+c(p.e),'SUMMARY:'+x(p.t),...(r.lieu?['LOCATION:'+x(r.lieu)]:[]),...(r.notes?['DESCRIPTION:'+x(r.notes)]:[]),...p.al.flatMap(m=>['BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+x(p.t),'TRIGGER:-PT'+m+'M','END:VALARM']),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
