@@ -8,6 +8,8 @@
 #v-carnet{--band:#8c5a33;--btn:light-dark(#8c5a33,#e6b88f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+/* toucher un texte ne lance pas la recherche Google de Chrome ; les notes restent copiables par appui long */
+body{-webkit-user-select:none;user-select:none}input,textarea,.note{-webkit-user-select:text;user-select:text}.note{outline:0}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Hanken Grotesk',system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
 h1,h2,h3,.num{font-family:'Hanken Grotesk',system-ui,sans-serif;font-weight:650;line-height:1.08;letter-spacing:-.022em;margin:0;text-wrap:balance}
