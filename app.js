@@ -42,7 +42,9 @@ function accueil(){
  if(!jourTouched&&document.activeElement!==$('jour-kg'))$('jour-kg').value=t?kg(t.kg):'';
  $('jour-kg').placeholder=w?kg(w.kg):'4,20';
  $('alertes').innerHTML=r.filter(due).map(x=>{const late=tard(x),fut=x.date>today();return `<div class="alert ${late?'late':''}"><h3>${esc(x.titre)}</h3><p>${x.type==='fixe'?'Rendez-vous ':''}${esc(ech(x))}</p>${x.type==='fixe'?fut?'':`<button class="sm" data-act="fait" data-id="${esc(x.id)}">Noter le compte rendu</button>`:`<button class="sm" data-act="pris" data-id="${esc(x.id)}">J'ai pris le rendez-vous</button>`}</div>`}).join('');
- const n=r.find(x=>x.type==='fixe'&&x.date>=today())||r.find(x=>x.date>=today()||quand(x)==='des');
+ /* un rendez-vous déjà dans les rappels n'est pas répété ici */
+ const av=r.filter(x=>!due(x)),n=av.find(x=>x.type==='fixe'&&x.date>=today())||av.find(x=>x.date>=today());
+ $('h-rdv').parentElement.hidden=!n&&r.some(x=>due(x)&&(x.type!=='fixe'||x.date>=today()));
  $('h-rdv').innerHTML=n?`<p class="num" style="font-size:22px">${esc(n.titre)}</p><p class="meta" style="margin-top:4px">${esc(ech(n))}</p>`:`<p class="meta">Rien de programmé.</p><div class="acts"><button class="ghost sm" data-act="new-rdv">Programmer</button></div>`;
  const o=obs()[0];$('h-obs').innerHTML=(o?`<p tabindex="-1" class="note">${esc(o.texte.length>160?o.texte.slice(0,160)+'…':o.texte)}</p><p class="meta">${esc(o.cat)}, ${dist(o.date)}</p>`:'<p class="meta">Aucune note pour le moment.</p>')+'<div class="acts"><button class="ghost sm" data-act="new-obs">Noter une observation</button></div>';
  $('h-soin').innerHTML=S.traitements.filter(t=>calc(t)?.due).map(t=>`<div class="alert" style="outline:2.500px solid var(--hot)"><h3>${esc(t.nom)}</h3><p>${calc(t).n?'Pense à en racheter.':'Il faut en racheter.'} ${phr(t)}</p><button class="sm" data-act="achat" data-id="${esc(t.id)}">J'en ai racheté</button></div>`).join('');
