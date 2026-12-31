@@ -221,7 +221,9 @@ const seul=matchMedia('(display-mode: standalone)').matches||navigator.standalon
 if(!seul&&/iphone|ipad/i.test(navigator.userAgent)){$('install').hidden=false;$('install-a').hidden=true;$('install-t').textContent="Dans Safari, touche Partager puis « Sur l'écran d'accueil ». Fais-le avant de saisir tes données : l'application installée a son propre carnet."}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();inv=e;$('install').hidden=false;$('install-t').textContent="Lapin aura son icône et s'ouvrira en plein écran, même sans connexion."});
 $('install-b').onclick=async()=>{inv?.prompt();await inv?.userChoice;$('install').hidden=true};addEventListener('appinstalled',()=>$('install').hidden=true);
-navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const sw=navigator.serviceWorker,deja=sw?.controller;sw?.register('sw.js').catch(()=>{});
+/* nouvelle version : l'afficher tout de suite, sauf si une saisie est en cours */
+sw?.addEventListener('controllerchange',()=>{if(deja&&performance.now()<2e4&&!document.querySelector('dialog[open]')&&!document.activeElement?.matches('input,textarea,select'))location.reload()});
 hot?.snapshot?.(()=>({v:1,per,cat,q:$('q').value,jour:jourTouched?$('jour-kg').value:'',dlg:edit&&FL[edit.k]?edit.k:null,id:edit?.id||null,vals:edit&&FL[edit.k]?FL[edit.k].map(i=>$(i).value):null,fixe:$('r-fixe').checked}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }

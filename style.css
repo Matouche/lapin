@@ -93,4 +93,59 @@ dialog img{width:100%;max-height:56dvh;object-fit:contain;border-radius:4px;back
 #toast button{background:#fff;color:#2f3d47;min-height:44px}
 #etat{background:var(--soft);padding:10px 20px;text-align:center;font-size:15px}
 @media(hover:hover) and (pointer:fine){button:hover,.file:hover{filter:brightness(1.12)}}
+/* ---- Médaille taillée : format réduit, relief gravé, angles coupés ---- */
+:root{--bg:light-dark(#f7f8f9,#141a1f);--soft:light-dark(#e9edef,#1c252b);--line:light-dark(#cdd5da,#37434b);
+--face:light-dark(#fbfcfc,#2b363e);--cuivre:#d99a62;--vide:light-dark(#8fa0ab,#6d7e89);
+--creux:inset 0 2px 4px light-dark(rgb(23 28 32/.22),rgb(0 0 0/.55)),inset 0 0 0 1px light-dark(rgb(23 28 32/.1),rgb(0 0 0/.35)),0 1px 0 light-dark(#fff,rgb(255 255 255/.07));
+--saillie:inset 0 1px 0 rgb(255 255 255/.36),inset 0 -2px 0 rgb(0 0 0/.28),0 2px 4px rgb(23 28 32/.28);
+--saillie2:inset 0 0 0 1px var(--line),inset 0 -2px 0 light-dark(#cdd5da,#10161a),0 1px 2px rgb(23 28 32/.12)}
+*,::before,::after{corner-shape:bevel}.pills i,.pic .im,.pic::after{corner-shape:round}
+body{font-size:14px;padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+h1{font-size:38px}h2{font-size:23px}h3{font-size:16px!important}#l-soins .row h3{font-size:20px!important}dialog h3{font-size:19px!important}
+button,.file{font-size:14px;min-height:42px;padding:8px 14px;border-radius:12px 0;box-shadow:var(--saillie)}
+.sm{font-size:13px;min-height:40px;padding:7px 12px}
+button.ghost,#v-accueil label.file{background:var(--face)!important;box-shadow:var(--saillie2)!important}
+button.txt{box-shadow:none}
+label,.meta,.note{font-size:13px}.note{font-size:14px}
+input,textarea,select{min-height:44px;padding:9px 12px;border:0;border-radius:14px 0;background:var(--soft);box-shadow:var(--creux)}
+.kg input{font-size:22px;min-height:50px}.kg span{bottom:14px}.weigh button{min-height:50px;border-radius:14px 0}
+section.view>.wrap{gap:20px;padding-top:18px}
+#alertes:empty,#h-doses:empty,#h-soin:empty{display:none!important}
+/* portrait */
+.hero{box-shadow:inset 0 -5px 0 #26323a}.hero .txt{text-align:center;padding-block:40px 28px}.hero p{font-size:14px;margin:4px auto 0}
+.pic{width:196px;height:196px;margin:calc(36px + env(safe-area-inset-top,0px)) auto 6px}
+.pic .im{border-radius:50%;overflow:hidden;position:relative}
+.pic img{transform:scale(1.35);transform-origin:52% 62%;object-position:50% 40%}
+.pic::before{content:"";position:absolute;inset:-19px;border-radius:29.3%;background:#3d4e5a;box-shadow:inset 0 1.5px 0 rgb(255 255 255/.4),inset 0 -3px 0 rgb(0 0 0/.32),0 8px 18px rgb(0 0 0/.35)}
+.pic::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:inset 0 0 0 2.5px var(--cuivre),inset 0 5px 10px rgb(0 0 0/.4);pointer-events:none}
+.pic a{z-index:1;right:auto;left:50%;bottom:-28px;transform:translateX(-50%);white-space:nowrap;border-radius:12px 0;background:#f7f8f9;color:#2f3d47;box-shadow:var(--saillie);font-size:13px;min-height:40px;padding:10px 14px}
+.top{padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:18px;box-shadow:inset 0 -5px 0 rgb(0 0 0/.18)}
+/* traitements */
+.doses{gap:0;background:var(--soft);border-radius:20px 0;box-shadow:var(--creux);overflow:hidden}
+.dose,.dose[aria-checked=true]{min-height:54px;gap:12px;padding:7px 14px 7px 18px;border-radius:0;background:none;box-shadow:none}
+.dose+.dose{border-top:1px solid var(--line)}.dose:focus-visible{outline-offset:-3px}
+.dose i{width:32px;height:32px;border-radius:29.3%;background:light-dark(#f7f8f9,#10161a);border:2px solid var(--vide);box-shadow:inset 0 2px 3px rgb(23 28 32/.2)}
+.dose[aria-checked=true] i{border:2.5px solid var(--cuivre);box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 -2px 0 rgb(0 0 0/.3),0 2px 4px rgb(23 28 32/.3)}
+.dose svg{width:19px;height:19px}.dose b{font-size:15px}.dose small{font-size:13px;margin-top:0}
+.week{gap:0;padding:4px;background:var(--soft);border-radius:18px 0;box-shadow:var(--creux)}
+.week button{font-size:12px;min-height:58px;padding:6px 0;border-radius:14px 0;box-shadow:none}.week b{font-size:15px}.week span:last-child{font-size:12px}
+.week [aria-pressed=true]{background:var(--face);box-shadow:inset 0 -2px 0 light-dark(#cdd5da,#10161a),0 1px 3px rgb(23 28 32/.25)}
+.pills{gap:7px;margin:12px 0}.pills i{width:26px;height:26px;box-shadow:inset 0 1px 0 rgb(255 255 255/.35),inset 0 -2px 0 rgb(0 0 0/.22),0 0 0 1.5px var(--acc),0 2px 4px rgb(23 28 32/.3)}
+/* listes, onglets, encadrés */
+.list li{padding:13px 0;border-top-width:1px}.list li:last-child{border-bottom-width:1px}
+.stats{gap:6px 28px}.stats .num{font-size:36px}.stats .sec{font-size:19px}.row .num,#h-rdv .num{font-size:17px!important}
+.chips{margin:0;padding:4px;gap:0;border:0;background:var(--soft);border-radius:16px 0;box-shadow:var(--creux)}
+.chips button{flex:1 0 auto;font-size:13px;min-height:40px;padding:8px 12px;border-radius:12px 0;box-shadow:none}
+.chips [aria-pressed=true]{background:var(--btn);color:var(--onbtn);box-shadow:var(--saillie)}
+.empty,.alert{border-radius:20px 0;box-shadow:var(--creux);padding:16px 20px}.alert.late{box-shadow:var(--saillie)}
+.tip{border-radius:8px 0;font-size:13px}.tip b{font-size:15px}
+.album{gap:8px}.album button{border-radius:16px 0;box-shadow:0 2px 4px rgb(23 28 32/.28)}.album em{border-radius:8px 0;font-size:12px}
+.seg{border-radius:16px 0;box-shadow:var(--creux)}.seg span{min-height:42px;border-radius:12px 0;font-size:13px}.seg input:checked+span{box-shadow:var(--saillie)}
+dialog{border-radius:24px 24px 0 0}dialog img{border-radius:16px 0}
+#toast{border-radius:14px 0;bottom:calc(76px + env(safe-area-inset-bottom,0px));min-height:52px}#toast button{min-height:40px}
+/* barre du bas */
+nav{background:#2f3d47;border:0;box-shadow:inset 0 1px 0 rgb(255 255 255/.2)}
+nav a{font-size:12px;min-height:50px;padding:6px 0;color:#c3ced5;border-radius:14px 0}nav svg{width:22px;height:22px}
+nav a[aria-current]{color:#fff;background:#24303a;box-shadow:inset 0 2px 5px rgb(0 0 0/.45),0 1px 0 rgb(255 255 255/.14)}nav a[aria-current] svg{stroke:#e0a36a}
+@media(min-width:680px){.pic{width:260px;height:260px;margin-bottom:46px}.hero .txt{padding-block:28px}dialog{border-radius:24px 0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
