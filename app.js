@@ -115,7 +115,10 @@ function photos(){
  $('up').hidden=!assets;const a=[...S.photos].sort((x,y)=>(y.prise||y.ajout).localeCompare(x.prise||x.ajout));
  $('l-photos').innerHTML=!a.length?'<div class="empty"><h3>L\'album attend Lapin</h3><p style="margin-top:6px">Ajoute des photos, puis touche ta préférée pour la mettre à l\'accueil.</p></div>':'<div class="album">'+a.map(p=>`<button data-act="photo" data-id="${esc(p.id)}" aria-label="Photo du ${esc(fd((p.prise||p.ajout).slice(0,10)))}"><img loading="lazy" alt="" src="${esc(LAPIN.url(p.asset))}">${p.id===S.hero?'<em>Accueil</em>':''}</button>`).join('')+'</div>';
 }
-const V={accueil,poids,carnet,veto,soins,photos},render=()=>V[view]();
+function reglages(){
+ $('up2').hidden=!assets;const a=[...S.photos].sort((x,y)=>(y.prise||y.ajout).localeCompare(x.prise||x.ajout));$('choix-t').textContent=a.length?'Touche celle que tu veux voir en ouvrant Lapin.':'Ajoute une photo pour remplacer le dessin.';
+ $('l-choix').innerHTML=a.map(p=>`<button data-act="choix" data-id="${esc(p.id)}" aria-pressed="${p.id===S.hero}" aria-label="Photo du ${esc(fd((p.prise||p.ajout).slice(0,10)))}"><img loading="lazy" alt="" src="${esc(LAPIN.url(p.asset))}"></button>`).join('')}
+const V={accueil,poids,carnet,veto,soins,photos,reglages},render=()=>V[view]();
 function go(){const h=location.hash.slice(1);const ch=V[h]&&h!==view;view=V[h]?h:'accueil';for(const k in V)$('v-'+k).hidden=k!==view;document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));render();if(ch)scrollTo(0,0)}
 addEventListener('hashchange',go);
 document.querySelector('nav').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();if(location.hash!==a.hash){location.hash=a.hash}else scrollTo({top:0})}});
@@ -173,8 +176,9 @@ async function ics(r){const p=plan(r),c=s=>s.replace(/[-:]/g,''),x=s=>String(s).
 
 /* photos */
 const shrink=async f=>{const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const k=Math.min(1,1600/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((y,n)=>c.toBlob(b=>b?y(b):n(),'image/jpeg',.86))}finally{URL.revokeObjectURL(u)}};
-$('file').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let n=0;for(const f of fs){toast(`Envoi de la photo ${n+1} sur ${fs.length}…`);let b;try{b=await shrink(f)}catch{toast(`${f.name} n'est pas lisible ici. Essaie en JPEG.`);await new Promise(r=>setTimeout(r,2500));continue}
- try{const a=await assets.upload(b),r=db.collection('photos').doc();await r.set({asset:a.id,ajout:new Date().toISOString()});if(!S.hero&&!n)await db.doc('profil/lapin').set({photo:r.id});n++}catch(x){fail(x);return}}if(n)toast(n>1?`${n} photos ajoutées.`:'Photo ajoutée.')};
+const envoi=async(e,accueil)=>{const fs=[...e.target.files];e.target.value='';let n=0;for(const f of fs){toast(`Envoi de la photo ${n+1} sur ${fs.length}…`);let b;try{b=await shrink(f)}catch{toast(`${f.name} n'est pas lisible ici. Essaie en JPEG.`);await new Promise(r=>setTimeout(r,2500));continue}
+ try{const a=await assets.upload(b),r=db.collection('photos').doc();await r.set({asset:a.id,ajout:new Date().toISOString()});if((accueil||!S.hero)&&!n)await db.doc('profil/lapin').set({photo:r.id});n++}catch(x){fail(x);return}}if(n)toast(accueil?"C'est la photo d'accueil.":n>1?`${n} photos ajoutées.`:'Photo ajoutée.')};
+$('file').onchange=e=>envoi(e);$('file2').onchange=e=>envoi(e,1);
 
 /* actions */
 const by=(c,b)=>S[c].find(x=>x.id===b.dataset.id);
@@ -191,6 +195,8 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]
  else if(a==='jsel'){jSel=b.dataset.d;soins()}else if(a==='sem'){sem=Math.max(0,sem+ +b.dataset.n);jSel='';soins()}
  else if(a==='achat')open_('achat',by('traitements',b));else if(a==='ed-soin')open_('soin',by('traitements',b));
  else if(a==='photo'){const p=by('photos',b);edit={k:'photo',id:p.id};$('ph-img').src=LAPIN.url(p.asset);$('ph-meta').textContent=(p.prise?'Prise le ':'Ajoutée le ')+fd((p.prise||p.ajout).slice(0,10),{day:'numeric',month:'long',year:'numeric'});$('ph-conf').hidden=true;$('ph-hero').hidden=p.id===S.hero;$('d-photo').showModal()}
+ else if(a==='retour')location.hash='#accueil';
+ else if(a==='choix'){if(b.dataset.id!==S.hero&&await run(()=>db.doc('profil/lapin').set({photo:b.dataset.id})))toast("C'est la photo d'accueil.")}
  else if(a==='ph-hero'){const id=edit.id;if(await run(()=>db.doc('profil/lapin').set({photo:id}))){close_();toast("C'est la photo d'accueil.")}}
  else if(a==='ph-del'){if($('ph-conf').hidden){$('ph-conf').hidden=false;return}const p=S.photos.find(x=>x.id===edit.id);close_();if(p.id===S.hero)await run(()=>db.doc('profil/lapin').set({photo:null}));if(await run(()=>db.collection('photos').doc(p.id).delete())){try{await assets?.delete(p.asset)}catch{}toast('Photo supprimée.')}}
 });
